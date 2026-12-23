@@ -33,16 +33,21 @@ def decorate_media_flags(path: str, name: str):
 def _created_key(item):
     return getattr(item, 'date_created', '') or ''
 
-def _sort_items_by_created_desc(items):
-    items.sort(key=lambda x: (_created_key(x), getattr(x, 'size', 0) or 0, getattr(x, 'id', 0) or 0), reverse=True)
+def _sort_items_by_created_asc(items):
+    # 组内按入库时间升序：入库早的在上；缺入库时间的排最后
+    items.sort(key=lambda x: (_created_key(x) == '', _created_key(x),
+                              getattr(x, 'size', 0) or 0, getattr(x, 'id', 0) or 0))
     return items
 
-def _sort_grouped_by_created_desc(grouped):
+
+def _sort_grouped_by_created_asc(grouped):
+    # 分组按「组内最早入库时间」升序；没有时间的组排最后
     def group_key(group):
         items = group.get('items', []) or []
-        latest = max((_created_key(x) for x in items), default='')
-        return (latest, group.get('title', ''))
-    grouped.sort(key=group_key, reverse=True)
+        dates = [d for d in (_created_key(x) for x in items) if d]
+        earliest = min(dates) if dates else ''
+        return (earliest == '', earliest, group.get('title', ''))
+    grouped.sort(key=group_key)
     return grouped
 
 def _dir_key(path: str):
@@ -270,8 +275,8 @@ def perform_internal_scan(db, mode, lib_str="", param_s="100", param_d="0", dura
         return []
 
     for group in grouped:
-        _sort_items_by_created_desc(group.get('items', []))
-    _sort_grouped_by_created_desc(grouped)
+        _sort_items_by_created_asc(group.get('items', []))
+    _sort_grouped_by_created_asc(grouped)
     return apply_recommendations(db, mode, grouped)
 
 

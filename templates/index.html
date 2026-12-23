@@ -518,6 +518,8 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--primary); o
 const $=id=>document.getElementById(id);
 // 媒体名/路径/日志都来自 Emby，直接拼进 innerHTML 会被当成 HTML 解析（破版甚至 XSS）
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+// 入库时间（Emby DateCreated 带 7 位小数，先裁到毫秒再解析；解析失败原样截断）
+function fmtAdded(v){if(!v)return'';const d=new Date(String(v).replace(/(\.\d{3})\d+/,'$1'));if(isNaN(d))return String(v).slice(0,19).replace('T',' ');const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 let appConfig={},st={m:'av',ls:new Set(),d:[],flat:[],p:1,s:new Set(),sid:'',ignS:new Set(),loaded:0,loading:false,scanSeq:0,scanCtrl:null,scanBusy:false,scanBtnText:'',durationScope:'dir',durationPrecision:'second',logSeq:0},PAGE_SIZE=50,currentTasks=[];
 const SCAN_BTN_SELECTOR="button[onclick=\"scan()\"]";
 const THEMES=['obsidian','frost','terminal','paper'];
@@ -846,7 +848,7 @@ function renderMore(count = PAGE_SIZE) {
         const pathRow = st.m === 'duration'
             ? `<div class="duration-top-row">${durationMeta}${durationActions}</div>`
             : `<div class="duration-top-row"><div class="duration-top-meta"><div class="duration-path-block break-all text-xs text-slate-400 font-mono leading-tight">${subT}</div></div>${otherActions}</div>`;
-        h+=`<div class="res-item ${k?'checked':''}" data-emby-id="${i.emby_id}" data-group-ids="${i.groupItemsIds}" onclick="tog(${st.loaded + idx}, event)"><div class="w-8 text-center text-xl flex-shrink-0" data-role="item-check">${k?'✅':'⬜'}</div>${img}<div class="flex-1 px-4 min-w-0"><div class="font-bold truncate text-white text-base flex items-center gap-2">${esc(i.name)} ${tags}</div>${pathRow}<div class='text-[10px] mt-1 text-slate-500 font-mono'><span class="text-sky-300 font-bold mr-1">${(i.size/1e6).toFixed(1)}MB</span></div></div>${jI}</div>`
+        h+=`<div class="res-item ${k?'checked':''}" data-emby-id="${i.emby_id}" data-group-ids="${i.groupItemsIds}" onclick="tog(${st.loaded + idx}, event)"><div class="w-8 text-center text-xl flex-shrink-0" data-role="item-check">${k?'✅':'⬜'}</div>${img}<div class="flex-1 px-4 min-w-0"><div class="font-bold truncate text-white text-base flex items-center gap-2">${esc(i.name)} ${tags}</div>${pathRow}<div class='text-[10px] mt-1 text-slate-500 font-mono'><span class="text-sky-300 font-bold mr-1">${(i.size/1e6).toFixed(1)}MB</span>${i.date_created?`<span class="text-slate-400 ml-3" title="入库时间 ${esc(i.date_created)}">入库 ${esc(fmtAdded(i.date_created))}</span>`:'<span class="text-slate-500 ml-3">入库时间未知</span>'}</div></div>${jI}</div>`
         
         if (idx === slice.length - 1 || slice[idx+1].groupItemsIds !== i.groupItemsIds) {
              h+=`</div>`; 
